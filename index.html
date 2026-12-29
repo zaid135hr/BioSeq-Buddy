@@ -1,0 +1,1457 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BioSeq Buddy — Bioinformatics &amp; Lab Data Workspace</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
+          },
+          colors: {
+            obsidian: '#0b0f17',
+            surface: '#111827',
+            surfaceLight: '#172033',
+            borderSubtle: '#1f2937',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    html, body {
+      background-color: #0b0f17;
+      color: #e5e7eb;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #0b0f17; }
+    ::-webkit-scrollbar-thumb { background: #1f2937; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #374151; }
+    .drop-active {
+      border-color: #10b981 !important;
+      background-color: rgba(16, 185, 129, 0.08) !important;
+    }
+    .seq-wrap {
+      word-break: break-all;
+      white-space: pre-wrap;
+      line-height: 1.75;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .tab-panel { animation: fadeIn 0.18s ease-out; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-emerald-500/30 selection:text-emerald-200">
+
+  <!-- Toast Notification Container (replaces alert/confirm) -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-30 bg-[#0b0f17]/90 backdrop-blur-md border-b border-borderSubtle">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <!-- Minimal DNA Inline SVG Logo -->
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500/20 to-sky-500/20 border border-emerald-500/30 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 15c6.667-6 13.333 0 20-6"/>
+            <path d="M9 22c1.798-1.998 2.518-3.995 2.807-5.993"/>
+            <path d="M15 2c-1.798 1.998-2.518 3.995-2.807 5.993"/>
+            <path d="M17 6l-2.5-2.5"/>
+            <path d="M14 8l-1-1"/>
+            <path d="M7 18l2.5 2.5"/>
+            <path d="M3.5 14.5l.5.5"/>
+            <path d="M20 9l.5.5"/>
+            <path d="M6.5 12.5l1 1"/>
+            <path d="M16.5 10.5l1 1"/>
+            <path d="M10 16l-1-1"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-white flex items-center gap-2">
+            BioSeq Buddy
+            <span class="hidden sm:inline-block text-[10px] font-mono font-medium uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">v1.0 Local</span>
+          </h1>
+          <p class="text-[11px] text-gray-400 hidden sm:block">Zero-upload FASTA/FASTQ QC, Motif Search &amp; Lab DOE Workspace</p>
+        </div>
+      </div>
+
+      <!-- Tab Navigation -->
+      <nav class="flex items-center gap-1 bg-surface p-1 rounded-xl border border-borderSubtle overflow-x-auto max-w-full" role="tablist">
+        <button data-tab="qc" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all flex items-center gap-1.5 whitespace-nowrap bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+          <span>Sequence QC</span>
+        </button>
+        <button data-tab="tools" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all flex items-center gap-1.5 whitespace-nowrap text-gray-400 hover:text-white border border-transparent">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+          <span>Tools &amp; Motif</span>
+        </button>
+        <button data-tab="lab" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all flex items-center gap-1.5 whitespace-nowrap text-gray-400 hover:text-white border border-transparent">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/></svg>
+          <span>Lab Log &amp; DOE</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- ==================== TAB 1: SEQUENCE QC & PARSER ==================== -->
+    <section id="tab-qc" class="tab-panel space-y-6">
+      <!-- Upload & Paste Area -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <!-- Drag and Drop Zone -->
+        <div id="drop-zone" class="lg:col-span-5 bg-surface border-2 border-dashed border-gray-700 hover:border-emerald-500/60 rounded-2xl p-6 flex flex-col items-center justify-center text-center transition-colors cursor-pointer">
+          <input type="file" id="file-input" class="hidden" accept=".fasta,.fa,.fna,.fastq,.fq,.txt" />
+          <div class="w-12 h-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center mb-3 text-emerald-400">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
+          </div>
+          <p class="text-sm font-semibold text-white">Drag &amp; drop FASTA or FASTQ file</p>
+          <p class="text-xs text-gray-400 mt-1">Supports <span class="font-mono text-gray-300">.fasta .fa .fna .fastq .fq</span></p>
+          <div class="flex flex-wrap items-center justify-center gap-2 mt-4">
+            <button type="button" id="btn-browse" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium transition-colors">Browse File</button>
+            <button type="button" id="btn-sample-fastq" class="px-3 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 text-xs font-medium transition-colors">Load Sample FASTQ</button>
+            <button type="button" id="btn-sample-fasta" class="px-3 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700 text-xs font-medium transition-colors">Load Sample FASTA</button>
+          </div>
+        </div>
+
+        <!-- Paste-in Raw Text Area -->
+        <div class="lg:col-span-7 bg-surface border border-borderSubtle rounded-2xl p-4 flex flex-col">
+          <div class="flex items-center justify-between mb-2">
+            <label for="raw-input" class="text-xs font-semibold uppercase tracking-wider text-gray-400">Or Paste Raw FASTA / FASTQ Data</label>
+            <div class="flex items-center gap-2">
+              <button type="button" id="btn-clear-qc" class="text-xs text-gray-400 hover:text-rose-400 transition-colors">Clear</button>
+              <button type="button" id="btn-parse-text" class="px-3 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-xs font-medium transition-colors">Parse &amp; Run QC</button>
+            </div>
+          </div>
+          <textarea id="raw-input" rows="5" placeholder="@READ_001&#10;ATGCGATCGATCG...&#10;+&#10;IIIIIIIIHHHHH..." class="w-full flex-1 bg-obsidian border border-borderSubtle rounded-xl p-3 font-mono text-xs text-gray-200 placeholder-gray-600 focus:outline-none focus:border-emerald-500/60 resize-none"></textarea>
+        </div>
+      </div>
+
+      <!-- Summary Metric Cards -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+        <div class="bg-surface border border-borderSubtle rounded-2xl p-4">
+          <p class="text-[11px] font-medium uppercase tracking-wider text-gray-400">Total Reads</p>
+          <p id="stat-reads" class="text-2xl font-bold font-mono text-white mt-1">0</p>
+          <p id="stat-format" class="text-[11px] text-emerald-400 font-mono mt-1">Format: —</p>
+        </div>
+        <div class="bg-surface border border-borderSubtle rounded-2xl p-4">
+          <p class="text-[11px] font-medium uppercase tracking-wider text-gray-400">Total Bases</p>
+          <p id="stat-bases" class="text-2xl font-bold font-mono text-white mt-1">0</p>
+          <p class="text-[11px] text-gray-500 mt-1">bp sequenced</p>
+        </div>
+        <div class="bg-surface border border-borderSubtle rounded-2xl p-4">
+          <p class="text-[11px] font-medium uppercase tracking-wider text-gray-400">Avg Length</p>
+          <p id="stat-avglen" class="text-2xl font-bold font-mono text-sky-400 mt-1">0</p>
+          <p class="text-[11px] text-gray-500 mt-1">bp / record</p>
+        </div>
+        <div class="bg-surface border border-borderSubtle rounded-2xl p-4">
+          <p class="text-[11px] font-medium uppercase tracking-wider text-gray-400">Avg GC Content</p>
+          <p id="stat-gc" class="text-2xl font-bold font-mono text-emerald-400 mt-1">0.0%</p>
+          <p id="stat-at" class="text-[11px] text-gray-500 mt-1">AT: —</p>
+        </div>
+        <div class="bg-surface border border-borderSubtle rounded-2xl p-4 col-span-2 sm:col-span-1">
+          <p class="text-[11px] font-medium uppercase tracking-wider text-gray-400">Mean Phred Q</p>
+          <p id="stat-phred" class="text-2xl font-bold font-mono text-amber-400 mt-1">N/A</p>
+          <p id="stat-phred-note" class="text-[11px] text-gray-500 mt-1">FASTQ only</p>
+        </div>
+      </div>
+
+      <!-- Charts Row -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <!-- Per-Cycle Read Quality Chart -->
+        <div class="lg:col-span-8 bg-surface border border-borderSubtle rounded-2xl p-4 sm:p-5 flex flex-col">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 class="text-sm font-semibold text-white">Per-Cycle Mean Phred Quality Score</h2>
+              <p class="text-xs text-gray-400">Reference thresholds: <span class="text-emerald-400 font-mono">Q30 (99.9%)</span> &amp; <span class="text-amber-400 font-mono">Q20 (99%)</span></p>
+            </div>
+            <button type="button" id="btn-export-png" class="px-3 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700 text-xs font-medium transition-colors flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+              Export Quality Chart PNG
+            </button>
+          </div>
+          <div class="relative w-full h-64 bg-obsidian border border-borderSubtle rounded-xl overflow-hidden">
+            <canvas id="quality-canvas" class="w-full h-full block"></canvas>
+            <div id="quality-empty" class="absolute inset-0 flex items-center justify-center text-xs text-gray-500 font-mono pointer-events-none">
+              Load FASTQ data to visualize per-cycle Phred quality scores
+            </div>
+          </div>
+        </div>
+
+        <!-- Base Composition Summary -->
+        <div class="lg:col-span-4 bg-surface border border-borderSubtle rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
+          <div>
+            <h2 class="text-sm font-semibold text-white">Global Base Composition</h2>
+            <p class="text-xs text-gray-400 mb-4">Aggregate nucleotide distribution</p>
+            <div id="base-bars" class="space-y-3">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+          <div class="mt-4 pt-4 border-t border-borderSubtle flex items-center justify-between text-xs">
+            <span class="text-gray-400">Ambiguous (N):</span>
+            <span id="stat-n-count" class="font-mono text-gray-200">0 (0.00%)</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Parsed Sequences Table -->
+      <div class="bg-surface border border-borderSubtle rounded-2xl overflow-hidden">
+        <div class="p-4 border-b border-borderSubtle flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-semibold text-white">Parsed Records</h2>
+            <p id="table-subtitle" class="text-xs text-gray-400">0 sequences loaded</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" id="btn-export-csv" class="px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-xs font-medium transition-colors flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+              Export Summary CSV
+            </button>
+          </div>
+        </div>
+        <div class="overflow-x-auto max-h-80">
+          <table class="w-full text-left border-collapse">
+            <thead class="bg-obsidian/80 sticky top-0 text-[11px] uppercase tracking-wider text-gray-400 font-semibold">
+              <tr>
+                <th class="px-4 py-3 border-b border-borderSubtle">#</th>
+                <th class="px-4 py-3 border-b border-borderSubtle">Record ID</th>
+                <th class="px-4 py-3 border-b border-borderSubtle text-right">Length (bp)</th>
+                <th class="px-4 py-3 border-b border-borderSubtle text-right">GC %</th>
+                <th class="px-4 py-3 border-b border-borderSubtle text-right">Mean Q</th>
+                <th class="px-4 py-3 border-b border-borderSubtle">Preview</th>
+                <th class="px-4 py-3 border-b border-borderSubtle text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="qc-table-body" class="divide-y divide-borderSubtle text-xs font-mono">
+              <tr>
+                <td colspan="7" class="px-4 py-8 text-center text-gray-500 font-sans">No records yet. Upload a file or click a sample button above.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: SEQUENCE TOOLS & MOTIF SEARCH ==================== -->
+    <section id="tab-tools" class="tab-panel hidden space-y-6">
+      <div class="bg-surface border border-borderSubtle rounded-2xl p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <label for="tool-seq-input" class="text-sm font-semibold text-white">Target DNA Sequence</label>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="btn-load-first-parsed" class="px-3 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 text-xs font-medium transition-colors">Load First Parsed Seq</button>
+            <button type="button" id="btn-load-tool-sample" class="px-3 py-1 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700 text-xs font-medium transition-colors">Load Sample DNA</button>
+          </div>
+        </div>
+        <textarea id="tool-seq-input" rows="4" placeholder="Paste DNA sequence (A, T, G, C, N)..." class="w-full bg-obsidian border border-borderSubtle rounded-xl p-3 font-mono text-xs sm:text-sm text-emerald-300 placeholder-gray-600 focus:outline-none focus:border-emerald-500/60"></textarea>
+
+        <!-- Instant Stats Strip -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 pt-1 font-mono text-xs">
+          <div class="bg-obsidian border border-borderSubtle rounded-xl p-2.5">
+            <span class="text-[10px] text-gray-400 block font-sans uppercase">Length</span>
+            <span id="t-len" class="text-sm font-bold text-white">0 bp</span>
+          </div>
+          <div class="bg-obsidian border border-borderSubtle rounded-xl p-2.5">
+            <span class="text-[10px] text-gray-400 block font-sans uppercase">GC %</span>
+            <span id="t-gc" class="text-sm font-bold text-emerald-400">0.0%</span>
+          </div>
+          <div class="bg-obsidian border border-borderSubtle rounded-xl p-2.5">
+            <span class="text-[10px] text-gray-400 block font-sans uppercase">AT %</span>
+            <span id="t-at" class="text-sm font-bold text-sky-400">0.0%</span>
+          </div>
+          <div class="bg-obsidian border border-borderSubtle rounded-xl p-2.5">
+            <span class="text-[10px] text-emerald-400 block font-sans uppercase">A</span>
+            <span id="t-a" class="text-sm font-bold text-gray-100">0</span>
+          </div>
+          <div class="bg-obsidian border border-borderSubtle rounded-xl p-2.5">
+            <span class="text-[10px] text-rose-400 block font-sans uppercase">T</span>
+            <span id="t-t" class="text-sm font-bold text-gray-100">0</span>
+          </div>
+          <div class="bg-obsidian border border-borderSubtle rounded-xl p-2.5">
+            <span class="text-[10px] text-amber-400 block font-sans uppercase">G</span>
+            <span id="t-g" class="text-sm font-bold text-gray-100">0</span>
+          </div>
+          <div class="bg-obsidian border border-borderSubtle rounded-xl p-2.5">
+            <span class="text-[10px] text-sky-400 block font-sans uppercase">C</span>
+            <span id="t-c" class="text-sm font-bold text-gray-100">0</span>
+          </div>
+          <div class="bg-obsidian border border-borderSubtle rounded-xl p-2.5">
+            <span class="text-[10px] text-gray-400 block font-sans uppercase">N / Other</span>
+            <span id="t-n" class="text-sm font-bold text-gray-300">0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sequence Transformations -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="bg-surface border border-borderSubtle rounded-2xl p-4 space-y-2">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-gray-300">Complement (5'→3' paired)</h3>
+            <button data-copy="out-comp" class="copy-btn text-xs text-emerald-400 hover:text-emerald-300 font-medium">Copy</button>
+          </div>
+          <div id="out-comp" class="bg-obsidian border border-borderSubtle rounded-xl p-3 font-mono text-xs text-gray-300 seq-wrap min-h-[72px] max-h-36 overflow-y-auto">—</div>
+        </div>
+        <div class="bg-surface border border-borderSubtle rounded-2xl p-4 space-y-2">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-gray-300">Reverse Sequence</h3>
+            <button data-copy="out-rev" class="copy-btn text-xs text-emerald-400 hover:text-emerald-300 font-medium">Copy</button>
+          </div>
+          <div id="out-rev" class="bg-obsidian border border-borderSubtle rounded-xl p-3 font-mono text-xs text-gray-300 seq-wrap min-h-[72px] max-h-36 overflow-y-auto">—</div>
+        </div>
+        <div class="bg-surface border border-borderSubtle rounded-2xl p-4 space-y-2">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-emerald-300">Reverse Complement</h3>
+            <button data-copy="out-revcomp" class="copy-btn text-xs text-emerald-400 hover:text-emerald-300 font-medium">Copy</button>
+          </div>
+          <div id="out-revcomp" class="bg-obsidian border border-emerald-500/20 rounded-xl p-3 font-mono text-xs text-emerald-200 seq-wrap min-h-[72px] max-h-36 overflow-y-auto">—</div>
+        </div>
+      </div>
+
+      <!-- Motif Search Panel -->
+      <div class="bg-surface border border-borderSubtle rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-semibold text-white">Exact &amp; Approximate DNA Motif Search</h2>
+            <p class="text-xs text-gray-400">Hamming distance matching with live base-level mismatch highlighting</p>
+          </div>
+          <div class="flex items-center gap-3 text-[11px] font-mono">
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-emerald-500/30 border border-emerald-400/60 inline-block"></span> Exact Hit</span>
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-amber-500/25 border border-amber-400/60 inline-block"></span> Approx Hit</span>
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-rose-500/50 border border-rose-400 inline-block"></span> Mismatch</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+          <div class="md:col-span-5">
+            <label for="motif-query" class="block text-xs font-medium text-gray-400 mb-1">Motif Query (DNA)</label>
+            <input type="text" id="motif-query" placeholder="e.g. GAATTC or TATAAA" class="w-full bg-obsidian border border-borderSubtle rounded-xl px-3 py-2 font-mono text-sm text-sky-300 placeholder-gray-600 focus:outline-none focus:border-sky-500/60" />
+          </div>
+          <div class="md:col-span-4">
+            <label for="motif-mismatch" class="block text-xs font-medium text-gray-400 mb-1">
+              Max Mismatches (Hamming Distance): <span id="mismatch-val" class="text-amber-400 font-mono font-bold">1</span>
+            </label>
+            <input type="range" id="motif-mismatch" min="0" max="5" step="1" value="1" class="w-full accent-emerald-500 cursor-pointer" />
+          </div>
+          <div class="md:col-span-3 flex items-center gap-2 pb-2">
+            <input type="checkbox" id="motif-revcomp" checked class="w-4 h-4 rounded accent-emerald-500 bg-obsidian border-gray-600 cursor-pointer" />
+            <label for="motif-revcomp" class="text-xs text-gray-300 cursor-pointer select-none">Search Reverse Complement too</label>
+          </div>
+        </div>
+
+        <!-- Highlighted Viewer -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-medium text-gray-400">Highlighted Sequence Viewer</span>
+            <span id="motif-summary-badge" class="text-xs font-mono text-emerald-400">0 hits found</span>
+          </div>
+          <div id="motif-highlight-view" class="bg-obsidian border border-borderSubtle rounded-xl p-4 font-mono text-xs sm:text-sm seq-wrap max-h-60 overflow-y-auto text-gray-400">
+            Enter a DNA sequence and motif query to inspect matches.
+          </div>
+        </div>
+
+        <!-- Hit Table -->
+        <div class="overflow-x-auto max-h-64 border border-borderSubtle rounded-xl">
+          <table class="w-full text-left border-collapse">
+            <thead class="bg-obsidian text-[11px] uppercase tracking-wider text-gray-400 sticky top-0">
+              <tr>
+                <th class="px-3 py-2.5 border-b border-borderSubtle">Position (1-based)</th>
+                <th class="px-3 py-2.5 border-b border-borderSubtle">Strand</th>
+                <th class="px-3 py-2.5 border-b border-borderSubtle">Matched Substring</th>
+                <th class="px-3 py-2.5 border-b border-borderSubtle text-right">Mismatches</th>
+                <th class="px-3 py-2.5 border-b border-borderSubtle text-right">Match Type</th>
+              </tr>
+            </thead>
+            <tbody id="motif-table-body" class="divide-y divide-borderSubtle text-xs font-mono">
+              <tr><td colspan="5" class="px-3 py-5 text-center text-gray-500 font-sans">No motif matches yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: LAB LOG & DOE CALCULATOR ==================== -->
+    <section id="tab-lab" class="tab-panel hidden space-y-6">
+      <!-- Lab Log Section -->
+      <div class="bg-surface border border-borderSubtle rounded-2xl overflow-hidden">
+        <div class="p-4 sm:p-5 border-b border-borderSubtle flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-semibold text-white">Lab Experiment Log</h2>
+            <p class="text-xs text-gray-400">Automatically saved in browser <span class="font-mono text-gray-300">localStorage</span></p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" id="btn-export-log-csv" class="px-3 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700 text-xs font-medium transition-colors">Export Log CSV</button>
+          </div>
+        </div>
+
+        <!-- Add Entry Form -->
+        <form id="lab-log-form" class="p-4 bg-obsidian/50 border-b border-borderSubtle grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
+          <div class="lg:col-span-3">
+            <label class="block text-[11px] text-gray-400 mb-1">Experiment Name</label>
+            <input type="text" id="log-name" required placeholder="e.g. PCR Annealing Temp Opt" class="w-full bg-surface border border-borderSubtle rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500/60" />
+          </div>
+          <div class="lg:col-span-2">
+            <label class="block text-[11px] text-gray-400 mb-1">Date</label>
+            <input type="date" id="log-date" required class="w-full bg-surface border border-borderSubtle rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500/60" />
+          </div>
+          <div class="lg:col-span-2">
+            <label class="block text-[11px] text-gray-400 mb-1">Parameters / Cond.</label>
+            <input type="text" id="log-params" placeholder="58°C, 30 cycles" class="w-full bg-surface border border-borderSubtle rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500/60" />
+          </div>
+          <div class="lg:col-span-1">
+            <label class="block text-[11px] text-gray-400 mb-1">Reps</label>
+            <input type="number" id="log-reps" min="1" value="3" class="w-full bg-surface border border-borderSubtle rounded-lg px-2 py-1.5 text-xs font-mono text-white focus:outline-none focus:border-emerald-500/60" />
+          </div>
+          <div class="lg:col-span-2">
+            <label class="block text-[11px] text-gray-400 mb-1">Status</label>
+            <select id="log-status" class="w-full bg-surface border border-borderSubtle rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500/60">
+              <option value="Planned">Planned</option>
+              <option value="Running">Running</option>
+              <option value="Completed" selected>Completed</option>
+              <option value="Review">Needs Review</option>
+            </select>
+          </div>
+          <div class="lg:col-span-2">
+            <button type="submit" class="w-full px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium transition-colors">+ Add Entry</button>
+          </div>
+          <div class="sm:col-span-2 lg:col-span-12">
+            <input type="text" id="log-notes" placeholder="Notes / observations (optional)..." class="w-full bg-surface border border-borderSubtle rounded-lg px-3 py-1.5 text-xs text-gray-200 focus:outline-none focus:border-emerald-500/60" />
+          </div>
+        </form>
+
+        <!-- Log Table -->
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead class="bg-obsidian text-[11px] uppercase tracking-wider text-gray-400">
+              <tr>
+                <th class="px-4 py-2.5 border-b border-borderSubtle">Experiment</th>
+                <th class="px-4 py-2.5 border-b border-borderSubtle">Date</th>
+                <th class="px-4 py-2.5 border-b border-borderSubtle">Parameters</th>
+                <th class="px-4 py-2.5 border-b border-borderSubtle text-center">n</th>
+                <th class="px-4 py-2.5 border-b border-borderSubtle">Status</th>
+                <th class="px-4 py-2.5 border-b border-borderSubtle">Notes</th>
+                <th class="px-4 py-2.5 border-b border-borderSubtle text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="log-table-body" class="divide-y divide-borderSubtle text-xs"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Quick DOE & One-Way ANOVA Calculator -->
+      <div class="bg-surface border border-borderSubtle rounded-2xl p-4 sm:p-5 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-semibold text-white">Quick DOE &amp; One-Way ANOVA Calculator</h2>
+            <p class="text-xs text-gray-400">Sanity-check group replicates, F-statistic, and approximate p-value before moving to JASP</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" id="btn-add-group" class="px-3 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 text-xs font-medium transition-colors">+ Add Group</button>
+            <button type="button" id="btn-run-anova" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium transition-colors">Calculate ANOVA</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- Group Inputs -->
+          <div class="lg:col-span-6 space-y-2.5">
+            <div class="grid grid-cols-12 gap-2 text-[11px] uppercase tracking-wider text-gray-400 px-1">
+              <span class="col-span-4">Group Name</span>
+              <span class="col-span-7">Replicate Values (comma-separated)</span>
+              <span class="col-span-1"></span>
+            </div>
+            <div id="anova-groups-container" class="space-y-2"></div>
+          </div>
+
+          <!-- Visual Bar/Dot Comparison Chart -->
+          <div class="lg:col-span-6 bg-obsidian border border-borderSubtle rounded-xl p-4 flex flex-col">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-semibold text-gray-200">Group Means &amp; Replicate Spread (±1 SD)</span>
+              <span id="anova-sig-badge" class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-gray-800 text-gray-300">—</span>
+            </div>
+            <div class="relative w-full h-56">
+              <canvas id="anova-canvas" class="w-full h-full block"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- ANOVA Results Summary -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 font-mono">
+          <div class="bg-obsidian border border-borderSubtle rounded-xl p-3">
+            <span class="text-[10px] font-sans uppercase text-gray-400 block">Grand Mean</span>
+            <span id="anova-grand-mean" class="text-lg font-bold text-white">—</span>
+          </div>
+          <div class="bg-obsidian border border-borderSubtle rounded-xl p-3">
+            <span class="text-[10px] font-sans uppercase text-gray-400 block">df Between</span>
+            <span id="anova-dfb" class="text-lg font-bold text-gray-200">—</span>
+          </div>
+          <div class="bg-obsidian border border-borderSubtle rounded-xl p-3">
+            <span class="text-[10px] font-sans uppercase text-gray-400 block">df Within</span>
+            <span id="anova-dfw" class="text-lg font-bold text-gray-200">—</span>
+          </div>
+          <div class="bg-obsidian border border-borderSubtle rounded-xl p-3">
+            <span class="text-[10px] font-sans uppercase text-gray-400 block">F-Statistic</span>
+            <span id="anova-f" class="text-lg font-bold text-sky-400">—</span>
+          </div>
+          <div class="bg-obsidian border border-borderSubtle rounded-xl p-3 col-span-2">
+            <span class="text-[10px] font-sans uppercase text-gray-400 block">Approximate p-value (α = 0.05)</span>
+            <span id="anova-p" class="text-lg font-bold text-emerald-400">—</span>
+          </div>
+        </div>
+
+        <!-- Group Stats Table -->
+        <div class="overflow-x-auto border border-borderSubtle rounded-xl">
+          <table class="w-full text-left border-collapse">
+            <thead class="bg-obsidian text-[11px] uppercase tracking-wider text-gray-400">
+              <tr>
+                <th class="px-4 py-2.5 border-b border-borderSubtle">Group</th>
+                <th class="px-4 py-2.5 border-b border-borderSubtle text-right">n</th>
+                <th class="px-4 py-2.5 border-b border-borderSubtle text-right">Mean</th>
+                <th class="px-4 py-2.5 border-b border-borderSubtle text-right">Std Dev (s)</th>
+                <th class="px-4 py-2.5 border-b border-borderSubtle text-right">Min – Max</th>
+              </tr>
+            </thead>
+            <tbody id="anova-stats-body" class="divide-y divide-borderSubtle text-xs font-mono"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="border-t border-borderSubtle py-4 text-center text-[11px] text-gray-500">
+    BioSeq Buddy runs 100% locally in your browser — no sequence data leaves your device.
+  </footer>
+
+  <script>
+    // ==================== GLOBAL STATE ====================
+    let parsedRecords = [];
+    let currentFormat = null;
+    let perCycleQualities = [];
+
+    const SAMPLE_FASTQ = `@READ_0001 Illumina_MiSeq_Lane1 length=60
+ATGCGATCGATCGAATTCGATCGTACGTAGCTAGCTAGCATCGATCGTAGCTAGCGCTAA
++
+IIIIIIIIIIIIIIHHHHHHGGGGGGFFFFFEEEEEDDDDCCCCBBBBAAAA????>>==
+@READ_0002 Illumina_MiSeq_Lane1 length=60
+GGCTATAAATCGGAATTCGATCGTACGTAGCTAGCTAGCATCGATCGTAGCTAGCGCTAT
++
+IIIIIIIIIIIIHHHHHHHGGGGGGFFFFFEEEEEDDDDCCCCBBBBAA@@????>>===
+@READ_0003 Illumina_MiSeq_Lane1 length=60
+CCGGATCGATCGAATTGGATCGTACGTAGCTAGCTAGCATCGATCGTAGCTAGCGCTAGG
++
+HHHHHHHGGGGGGFFFFFFEEEEEEDDDDCCCCBBBAAAA????>>>>====<<<<;;;;
+@READ_0004 Illumina_MiSeq_Lane1 length=60
+TTTAGCTAGCGGAATTCGATCGTACGTAGCTAGCTAGCATCGATCGTAGCTAGCGCTTTC
++
+IIIIIIIIIIIIIHHHHHHGGGGGGFFFFFEEEEEDDDDCCCCBBBBAAAA????>>>==
+@READ_0005 Illumina_MiSeq_Lane1 length=60
+ATGCTATAAATCGATTCGATCGTACGTAGCTAGCTAGCATCGATCGTAGCTAGCGCTAAA
++
+IIIIIIIHHHHHHHGGGGGGFFFFFFEEEEDDDDCCCCBBBBAAAA????>>>===<<<<`;
+
+    const SAMPLE_FASTA = `>Seq1_Promoter_Region Homo sapiens synthetic fragment
+ATGCGATCGATCGAATTCGATCGTACGTAGCTATAAATCGATCGATCGTAGCTAGCGCTAAAGCTT
+>Seq2_Exon_Fragment Homo sapiens synthetic fragment
+GGCCGATCGATCGAATTGGATCGTACGTAGCTAGCTAGCATCGATCGTAGCTAGCGCTATGCCGGG
+>Seq3_Control_Read Homo sapiens synthetic fragment
+TTTTAGCTAGCGGAATTCGATCGTACGTAGCTAGCTAGCATCGATCGTAGCTAGCGCTTTCAATTC`;
+
+    const SAMPLE_TOOL_SEQ = `ATGCGATCGATCGAATTCGATCGTACGTAGCTATAAATCGATCGATCGTAGCTAGCGCTAAAGAATTCGGCTATAAACGTTAC`;
+
+    // ==================== UTILITIES ====================
+    function showToast(msg, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const colors = type === 'error'
+        ? 'bg-rose-950/90 border-rose-500/40 text-rose-200'
+        : type === 'info'
+          ? 'bg-sky-950/90 border-sky-500/40 text-sky-200'
+          : 'bg-emerald-950/90 border-emerald-500/40 text-emerald-200';
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl border text-xs font-medium shadow-lg backdrop-blur-md transition-all duration-300 ${colors}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(6px)';
+        setTimeout(() => el.remove(), 300);
+      }, 2600);
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function copyText(text, label = 'Copied to clipboard') {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(label);
+      } catch (e) {
+        showToast('Could not copy text', 'error');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function downloadFile(filename, content, mime = 'text/csv;charset=utf-8;') {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function calcGC(seq) {
+      if (!seq.length) return 0;
+      let gc = 0;
+      for (let i = 0; i < seq.length; i++) {
+        const ch = seq[i];
+        if (ch === 'G' || ch === 'C') gc++;
+      }
+      return (gc / seq.length) * 100;
+    }
+
+    function complementDNA(seq) {
+      const map = { A: 'T', T: 'A', G: 'C', C: 'G', N: 'N', a: 't', t: 'a', g: 'c', c: 'g', n: 'n' };
+      return seq.split('').map(c => map[c] || c).join('');
+    }
+
+    function reverseComplementDNA(seq) {
+      return complementDNA(seq).split('').reverse().join('');
+    }
+
+    // ==================== TAB SWITCHING ====================
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.tab;
+        document.querySelectorAll('.tab-btn').forEach(b => {
+          b.className = 'tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all flex items-center gap-1.5 whitespace-nowrap text-gray-400 hover:text-white border border-transparent';
+        });
+        btn.className = 'tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all flex items-center gap-1.5 whitespace-nowrap bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+        document.getElementById(`tab-${target}`).classList.remove('hidden');
+
+        if (target === 'qc') drawQualityChart();
+        if (target === 'lab') runAnova();
+      });
+    });
+
+    // ==================== TAB 1: FASTA/FASTQ PARSER & QC ====================
+    function parseSeqText(raw) {
+      const text = raw.trim();
+      if (!text) return { format: null, records: [] };
+      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const records = [];
+
+      if (lines[0].startsWith('@')) {
+        // FASTQ
+        for (let i = 0; i + 3 < lines.length; i += 4) {
+          if (!lines[i].startsWith('@')) continue;
+          const id = lines[i].slice(1).split(/\s+/)[0] || `READ_${records.length + 1}`;
+          const seq = lines[i + 1].toUpperCase().replace(/[^ATGCN]/g, 'N');
+          const qual = lines[i + 3] || '';
+          const qScores = [];
+          for (let j = 0; j < qual.length; j++) qScores.push(qual.charCodeAt(j) - 33);
+          const meanQ = qScores.length ? qScores.reduce((a, b) => a + b, 0) / qScores.length : null;
+          records.push({ id, seq, length: seq.length, gc: calcGC(seq), qScores, meanQ });
+        }
+        return { format: 'FASTQ', records };
+      } else {
+        // FASTA
+        let currentId = null;
+        let currentSeq = [];
+        for (const line of lines) {
+          if (line.startsWith('>')) {
+            if (currentId !== null) {
+              const s = currentSeq.join('').toUpperCase().replace(/[^ATGCN]/g, '');
+              records.push({ id: currentId, seq: s, length: s.length, gc: calcGC(s), qScores: null, meanQ: null });
+            }
+            currentId = line.slice(1).split(/\s+/)[0] || `SEQ_${records.length + 1}`;
+            currentSeq = [];
+          } else {
+            currentSeq.push(line);
+          }
+        }
+        if (currentId !== null) {
+          const s = currentSeq.join('').toUpperCase().replace(/[^ATGCN]/g, '');
+          records.push({ id: currentId, seq: s, length: s.length, gc: calcGC(s), qScores: null, meanQ: null });
+        } else if (records.length === 0) {
+          // Treat as raw single sequence
+          const s = lines.join('').toUpperCase().replace(/[^ATGCN]/g, '');
+          if (s.length) records.push({ id: 'RAW_SEQ_1', seq: s, length: s.length, gc: calcGC(s), qScores: null, meanQ: null });
+        }
+        return { format: 'FASTA', records };
+      }
+    }
+
+    function updateQCDashboard(raw) {
+      const { format, records } = parseSeqText(raw);
+      currentFormat = format;
+      parsedRecords = records;
+
+      if (!records.length) {
+        document.getElementById('stat-reads').textContent = '0';
+        document.getElementById('stat-format').textContent = 'Format: —';
+        document.getElementById('stat-bases').textContent = '0';
+        document.getElementById('stat-avglen').textContent = '0';
+        document.getElementById('stat-gc').textContent = '0.0%';
+        document.getElementById('stat-at').textContent = 'AT: —';
+        document.getElementById('stat-phred').textContent = 'N/A';
+        document.getElementById('table-subtitle').textContent = '0 sequences loaded';
+        document.getElementById('qc-table-body').innerHTML = `<tr><td colspan="7" class="px-4 py-8 text-center text-gray-500 font-sans">No records yet. Upload a file or click a sample button above.</td></tr>`;
+        perCycleQualities = [];
+        drawQualityChart();
+        renderBaseComposition({ A: 0, T: 0, G: 0, C: 0, N: 0 }, 0);
+        return;
+      }
+
+      let totalBases = 0;
+      const counts = { A: 0, T: 0, G: 0, C: 0, N: 0 };
+      let qSum = 0, qCount = 0, maxLen = 0;
+
+      for (const r of records) {
+        totalBases += r.length;
+        if (r.length > maxLen) maxLen = r.length;
+        for (let i = 0; i < r.seq.length; i++) {
+          const ch = r.seq[i];
+          if (counts[ch] !== undefined) counts[ch]++;
+          else counts.N++;
+        }
+        if (r.meanQ !== null) {
+          qSum += r.meanQ;
+          qCount++;
+        }
+      }
+
+      // Per-cycle quality scores
+      perCycleQualities = [];
+      if (format === 'FASTQ' && maxLen > 0) {
+        for (let pos = 0; pos < maxLen; pos++) {
+          let sum = 0, n = 0;
+          for (const r of records) {
+            if (r.qScores && pos < r.qScores.length) {
+              sum += r.qScores[pos];
+              n++;
+            }
+          }
+          if (n > 0) perCycleQualities.push({ cycle: pos + 1, meanQ: sum / n });
+        }
+      }
+
+      const avgLen = totalBases / records.length;
+      const gcPct = totalBases ? ((counts.G + counts.C) / totalBases) * 100 : 0;
+      const atPct = totalBases ? ((counts.A + counts.T) / totalBases) * 100 : 0;
+
+      document.getElementById('stat-reads').textContent = records.length.toLocaleString();
+      document.getElementById('stat-format').textContent = `Format: ${format}`;
+      document.getElementById('stat-bases').textContent = totalBases.toLocaleString();
+      document.getElementById('stat-avglen').textContent = avgLen.toFixed(1);
+      document.getElementById('stat-gc').textContent = `${gcPct.toFixed(1)}%`;
+      document.getElementById('stat-at').textContent = `AT: ${atPct.toFixed(1)}%`;
+      if (qCount > 0) {
+        const mq = qSum / qCount;
+        document.getElementById('stat-phred').textContent = `Q${mq.toFixed(1)}`;
+        document.getElementById('stat-phred-note').textContent = mq >= 30 ? 'High quality (≥Q30)' : mq >= 20 ? 'Acceptable (≥Q20)' : 'Low quality (<Q20)';
+      } else {
+        document.getElementById('stat-phred').textContent = 'N/A';
+        document.getElementById('stat-phred-note').textContent = 'FASTQ only';
+      }
+
+      renderBaseComposition(counts, totalBases);
+      drawQualityChart();
+
+      document.getElementById('table-subtitle').textContent = `${records.length} ${format} record(s) parsed`;
+      const tbody = document.getElementById('qc-table-body');
+      tbody.innerHTML = records.slice(0, 200).map((r, idx) => `
+        <tr class="hover:bg-surfaceLight/50 transition-colors">
+          <td class="px-4 py-2.5 text-gray-500">${idx + 1}</td>
+          <td class="px-4 py-2.5 text-white font-medium">${escapeHtml(r.id)}</td>
+          <td class="px-4 py-2.5 text-right text-sky-300">${r.length}</td>
+          <td class="px-4 py-2.5 text-right text-emerald-400">${r.gc.toFixed(1)}%</td>
+          <td class="px-4 py-2.5 text-right ${r.meanQ === null ? 'text-gray-500' : r.meanQ >= 30 ? 'text-emerald-400' : r.meanQ >= 20 ? 'text-amber-400' : 'text-rose-400'}">${r.meanQ === null ? '—' : r.meanQ.toFixed(1)}</td>
+          <td class="px-4 py-2.5 text-gray-400 max-w-[200px] truncate">${escapeHtml(r.seq.slice(0, 32))}${r.seq.length > 32 ? '…' : ''}</td>
+          <td class="px-4 py-2.5 text-right">
+            <button type="button" onclick="sendSeqToTools(${idx})" class="text-[11px] font-sans text-sky-400 hover:text-sky-300 font-medium">Inspect →</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function sendSeqToTools(idx) {
+      if (!parsedRecords[idx]) return;
+      document.getElementById('tool-seq-input').value = parsedRecords[idx].seq;
+      updateToolStats();
+      document.querySelector('[data-tab="tools"]').click();
+      showToast(`Loaded ${parsedRecords[idx].id} into Sequence Tools`);
+    }
+
+    function renderBaseComposition(counts, total) {
+      const container = document.getElementById('base-bars');
+      const items = [
+        { label: 'A (Adenine)', key: 'A', color: 'bg-emerald-500', text: 'text-emerald-400' },
+        { label: 'T (Thymine)', key: 'T', color: 'bg-rose-500', text: 'text-rose-400' },
+        { label: 'G (Guanine)', key: 'G', color: 'bg-amber-500', text: 'text-amber-400' },
+        { label: 'C (Cytosine)', key: 'C', color: 'bg-sky-500', text: 'text-sky-400' },
+      ];
+      container.innerHTML = items.map(it => {
+        const pct = total ? (counts[it.key] / total) * 100 : 0;
+        return `
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="${it.text} font-medium">${it.label}</span>
+              <span class="font-mono text-gray-300">${counts[it.key].toLocaleString()} (${pct.toFixed(1)}%)</span>
+            </div>
+            <div class="w-full h-2 bg-obsidian rounded-full overflow-hidden border border-borderSubtle">
+              <div class="h-full ${it.color} rounded-full transition-all duration-300" style="width:${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+      const nPct = total ? (counts.N / total) * 100 : 0;
+      document.getElementById('stat-n-count').textContent = `${counts.N.toLocaleString()} (${nPct.toFixed(2)}%)`;
+    }
+
+    function drawQualityChart() {
+      const canvas = document.getElementById('quality-canvas');
+      const empty = document.getElementById('quality-empty');
+      if (!canvas) return;
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.max(100, rect.width) * dpr;
+      canvas.height = Math.max(100, rect.height) * dpr;
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const W = rect.width;
+      const H = rect.height;
+      ctx.fillStyle = '#0b0f17';
+      ctx.fillRect(0, 0, W, H);
+
+      if (!perCycleQualities.length) {
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      const pad = { top: 20, right: 20, bottom: 32, left: 42 };
+      const plotW = W - pad.left - pad.right;
+      const plotH = H - pad.top - pad.bottom;
+      const maxQ = 42;
+
+      const xOf = i => pad.left + (perCycleQualities.length === 1 ? plotW / 2 : (i / (perCycleQualities.length - 1)) * plotW);
+      const yOf = q => pad.top + plotH - (Math.min(maxQ, Math.max(0, q)) / maxQ) * plotH;
+
+      // Subtle quality zones
+      ctx.fillStyle = 'rgba(16,185,129,0.06)';
+      ctx.fillRect(pad.left, yOf(maxQ), plotW, yOf(30) - yOf(maxQ));
+      ctx.fillStyle = 'rgba(245,158,11,0.05)';
+      ctx.fillRect(pad.left, yOf(30), plotW, yOf(20) - yOf(30));
+      ctx.fillStyle = 'rgba(244,63,94,0.05)';
+      ctx.fillRect(pad.left, yOf(20), plotW, yOf(0) - yOf(20));
+
+      // Grid lines & Y labels
+      ctx.font = '10px "JetBrains Mono", monospace';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      [0, 10, 20, 30, 40].forEach(q => {
+        const y = yOf(q);
+        ctx.strokeStyle = q === 30 ? 'rgba(16,185,129,0.5)' : q === 20 ? 'rgba(245,158,11,0.5)' : '#1f2937';
+        ctx.setLineDash(q === 20 || q === 30 ? [4, 4] : []);
+        ctx.beginPath();
+        ctx.moveTo(pad.left, y);
+        ctx.lineTo(W - pad.right, y);
+        ctx.stroke();
+        ctx.fillStyle = q === 30 ? '#34d399' : q === 20 ? '#fbbf24' : '#6b7280';
+        ctx.fillText(`Q${q}`, pad.left - 8, y);
+      });
+      ctx.setLineDash([]);
+
+      // Quality line gradient
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      perCycleQualities.forEach((pt, i) => {
+        const x = xOf(i), y = yOf(pt.meanQ);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+
+      // Area under line
+      const grad = ctx.createLinearGradient(0, pad.top, 0, pad.top + plotH);
+      grad.addColorStop(0, 'rgba(56,189,248,0.22)');
+      grad.addColorStop(1, 'rgba(56,189,248,0.0)');
+      ctx.lineTo(xOf(perCycleQualities.length - 1), yOf(0));
+      ctx.lineTo(xOf(0), yOf(0));
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // X axis labels
+      ctx.fillStyle = '#9ca3af';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      const step = Math.max(1, Math.ceil(perCycleQualities.length / 10));
+      perCycleQualities.forEach((pt, i) => {
+        if (i % step === 0 || i === perCycleQualities.length - 1) {
+          ctx.fillText(pt.cycle, xOf(i), H - pad.bottom + 8);
+        }
+      });
+      ctx.fillStyle = '#6b7280';
+      ctx.fillText('Cycle / Base Position', pad.left + plotW / 2, H - 12);
+    }
+
+    // Drop zone & buttons
+    const dropZone = document.getElementById('drop-zone');
+    const fileInput = document.getElementById('file-input');
+    document.getElementById('btn-browse').addEventListener('click', (e) => { e.stopPropagation(); fileInput.click(); });
+    dropZone.addEventListener('click', () => fileInput.click());
+    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('drop-active'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drop-active'));
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('drop-active');
+      const file = e.dataTransfer.files[0];
+      if (file) readUploadedFile(file);
+    });
+    fileInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (file) readUploadedFile(file);
+    });
+    function readUploadedFile(file) {
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        document.getElementById('raw-input').value = ev.target.result;
+        updateQCDashboard(ev.target.result);
+        showToast(`Parsed ${file.name}`);
+      };
+      reader.readAsText(file);
+    }
+
+    document.getElementById('btn-sample-fastq').addEventListener('click', (e) => {
+      e.stopPropagation();
+      document.getElementById('raw-input').value = SAMPLE_FASTQ;
+      updateQCDashboard(SAMPLE_FASTQ);
+      showToast('Loaded sample FASTQ dataset');
+    });
+    document.getElementById('btn-sample-fasta').addEventListener('click', (e) => {
+      e.stopPropagation();
+      document.getElementById('raw-input').value = SAMPLE_FASTA;
+      updateQCDashboard(SAMPLE_FASTA);
+      showToast('Loaded sample FASTA dataset');
+    });
+    document.getElementById('btn-parse-text').addEventListener('click', () => {
+      updateQCDashboard(document.getElementById('raw-input').value);
+      showToast('QC analysis updated');
+    });
+    document.getElementById('btn-clear-qc').addEventListener('click', () => {
+      document.getElementById('raw-input').value = '';
+      updateQCDashboard('');
+    });
+    document.getElementById('btn-export-csv').addEventListener('click', () => {
+      if (!parsedRecords.length) return showToast('No records to export', 'error');
+      const rows = ['ID,Length_bp,GC_Percent,Mean_Phred_Q'];
+      parsedRecords.forEach(r => rows.push(`"${r.id}",${r.length},${r.gc.toFixed(2)},${r.meanQ === null ? '' : r.meanQ.toFixed(2)}`));
+      downloadFile('bioseq_buddy_qc_summary.csv', rows.join('\n'));
+      showToast('Exported QC summary CSV');
+    });
+    document.getElementById('btn-export-png').addEventListener('click', () => {
+      if (!perCycleQualities.length) return showToast('No FASTQ quality chart to export', 'error');
+      const canvas = document.getElementById('quality-canvas');
+      const a = document.createElement('a');
+      a.download = 'bioseq_buddy_quality_chart.png';
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+      showToast('Exported quality chart PNG');
+    });
+
+    // ==================== TAB 2: SEQUENCE TOOLS & MOTIF SEARCH ====================
+    function updateToolStats() {
+      const seq = document.getElementById('tool-seq-input').value.toUpperCase().replace(/[^A-Z]/g, '');
+      const len = seq.length;
+      const counts = { A: 0, T: 0, G: 0, C: 0, N: 0 };
+      for (const ch of seq) {
+        if (counts[ch] !== undefined) counts[ch]++;
+        else counts.N++;
+      }
+      const gc = len ? ((counts.G + counts.C) / len) * 100 : 0;
+      const at = len ? ((counts.A + counts.T) / len) * 100 : 0;
+
+      document.getElementById('t-len').textContent = `${len} bp`;
+      document.getElementById('t-gc').textContent = `${gc.toFixed(1)}%`;
+      document.getElementById('t-at').textContent = `${at.toFixed(1)}%`;
+      document.getElementById('t-a').textContent = counts.A;
+      document.getElementById('t-t').textContent = counts.T;
+      document.getElementById('t-g').textContent = counts.G;
+      document.getElementById('t-c').textContent = counts.C;
+      document.getElementById('t-n').textContent = counts.N;
+
+      document.getElementById('out-comp').textContent = len ? complementDNA(seq) : '—';
+      document.getElementById('out-rev').textContent = len ? seq.split('').reverse().join('') : '—';
+      document.getElementById('out-revcomp').textContent = len ? reverseComplementDNA(seq) : '—';
+
+      runMotifSearch();
+    }
+
+    function runMotifSearch() {
+      const seq = document.getElementById('tool-seq-input').value.toUpperCase().replace(/[^A-Z]/g, '');
+      const query = document.getElementById('motif-query').value.toUpperCase().replace(/[^A-Z]/g, '');
+      const maxMM = parseInt(document.getElementById('motif-mismatch').value, 10);
+      const searchRC = document.getElementById('motif-revcomp').checked;
+      document.getElementById('mismatch-val').textContent = maxMM;
+
+      const view = document.getElementById('motif-highlight-view');
+      const tbody = document.getElementById('motif-table-body');
+      const badge = document.getElementById('motif-summary-badge');
+
+      if (!seq || !query) {
+        view.textContent = seq || 'Enter a DNA sequence and motif query to inspect matches.';
+        tbody.innerHTML = `<tr><td colspan="5" class="px-3 py-5 text-center text-gray-500 font-sans">No motif matches yet.</td></tr>`;
+        badge.textContent = '0 hits found';
+        return;
+      }
+
+      const patterns = [{ pattern: query, strand: '+' }];
+      if (searchRC) {
+        const rc = reverseComplementDNA(query);
+        if (rc !== query) patterns.push({ pattern: rc, strand: '-' });
+      }
+
+      const hits = [];
+      const baseState = new Array(seq.length).fill(0); // 0=none, 1=exact, 2=approx, 3=mismatch base
+
+      for (const p of patterns) {
+        const m = p.pattern.length;
+        for (let i = 0; i <= seq.length - m; i++) {
+          let mm = 0;
+          const mmIndices = [];
+          for (let j = 0; j < m; j++) {
+            if (seq[i + j] !== p.pattern[j]) {
+              mm++;
+              mmIndices.push(i + j);
+              if (mm > maxMM) break;
+            }
+          }
+          if (mm <= maxMM) {
+            hits.push({ pos: i + 1, start: i, end: i + m, strand: p.strand, sub: seq.slice(i, i + m), mm, mmIndices });
+            for (let k = i; k < i + m; k++) {
+              if (mmIndices.includes(k)) baseState[k] = 3;
+              else if (mm === 0 && baseState[k] < 1) baseState[k] = 1;
+              else if (mm > 0 && baseState[k] === 0) baseState[k] = 2;
+            }
+          }
+        }
+      }
+
+      hits.sort((a, b) => a.pos - b.pos);
+      badge.textContent = `${hits.length} hit${hits.length === 1 ? '' : 's'} found`;
+
+      // Render highlighted sequence
+      let html = '';
+      for (let i = 0; i < seq.length; i++) {
+        const ch = seq[i];
+        const st = baseState[i];
+        if (st === 3) html += `<span class="bg-rose-500/40 text-rose-200 border-b border-rose-400 font-bold rounded-sm px-[1px]">${ch}</span>`;
+        else if (st === 1) html += `<span class="bg-emerald-500/25 text-emerald-200 font-semibold rounded-sm">${ch}</span>`;
+        else if (st === 2) html += `<span class="bg-amber-500/20 text-amber-200 rounded-sm">${ch}</span>`;
+        else html += ch;
+      }
+      view.innerHTML = html;
+
+      if (!hits.length) {
+        tbody.innerHTML = `<tr><td colspan="5" class="px-3 py-5 text-center text-gray-500 font-sans">No matches found within ${maxMM} mismatch(es).</td></tr>`;
+      } else {
+        tbody.innerHTML = hits.map(h => `
+          <tr class="hover:bg-surfaceLight/40">
+            <td class="px-3 py-2 text-white">${h.pos}–${h.end}</td>
+            <td class="px-3 py-2 ${h.strand === '+' ? 'text-emerald-400' : 'text-sky-400'} font-bold">${h.strand}</td>
+            <td class="px-3 py-2 text-gray-200">${escapeHtml(h.sub)}</td>
+            <td class="px-3 py-2 text-right ${h.mm === 0 ? 'text-emerald-400' : 'text-amber-400'}">${h.mm}</td>
+            <td class="px-3 py-2 text-right">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-sans font-medium ${h.mm === 0 ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30' : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'}">${h.mm === 0 ? 'Exact' : 'Approx'}</span>
+            </td>
+          </tr>
+        `).join('');
+      }
+    }
+
+    document.getElementById('tool-seq-input').addEventListener('input', updateToolStats);
+    document.getElementById('motif-query').addEventListener('input', runMotifSearch);
+    document.getElementById('motif-mismatch').addEventListener('input', runMotifSearch);
+    document.getElementById('motif-revcomp').addEventListener('change', runMotifSearch);
+    document.getElementById('btn-load-tool-sample').addEventListener('click', () => {
+      document.getElementById('tool-seq-input').value = SAMPLE_TOOL_SEQ;
+      document.getElementById('motif-query').value = 'GAATTC';
+      updateToolStats();
+    });
+    document.getElementById('btn-load-first-parsed').addEventListener('click', () => {
+      if (!parsedRecords.length) return showToast('No parsed sequences in QC tab yet', 'error');
+      document.getElementById('tool-seq-input').value = parsedRecords[0].seq;
+      updateToolStats();
+      showToast(`Loaded ${parsedRecords[0].id}`);
+    });
+    document.querySelectorAll('.copy-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const txt = document.getElementById(btn.dataset.copy).textContent;
+        if (txt && txt !== '—') copyText(txt, 'Sequence copied to clipboard');
+      });
+    });
+
+    // ==================== TAB 3: LAB LOG (localStorage) ====================
+    const LOG_KEY = 'bioseq_buddy_lab_log_v1';
+    let labLog = [];
+
+    function loadLabLog() {
+      try {
+        const raw = localStorage.getItem(LOG_KEY);
+        if (raw) labLog = JSON.parse(raw);
+        else {
+          labLog = [
+            { id: Date.now() - 1000, name: 'EcoRI Digest QC', date: '2026-12-28', params: '37°C, 60 min', reps: 3, status: 'Completed', notes: 'Clean bands verified on 1.5% agarose gel' },
+            { id: Date.now(), name: 'Taq PCR Gradient', date: '2026-12-29', params: '56–62°C, 30x', reps: 4, status: 'Running', notes: 'Checking optimal annealing temperature' }
+          ];
+          saveLabLog();
+        }
+      } catch (e) { labLog = []; }
+      renderLabLog();
+    }
+
+    function saveLabLog() {
+      localStorage.setItem(LOG_KEY, JSON.stringify(labLog));
+    }
+
+    function renderLabLog() {
+      const tbody = document.getElementById('log-table-body');
+      if (!labLog.length) {
+        tbody.innerHTML = `<tr><td colspan="7" class="px-4 py-6 text-center text-gray-500">No lab log entries yet.</td></tr>`;
+        return;
+      }
+      const badgeClass = s => s === 'Completed' ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+        : s === 'Running' ? 'bg-sky-500/15 text-sky-300 border-sky-500/30'
+          : s === 'Review' ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+            : 'bg-gray-800 text-gray-300 border-gray-700';
+
+      tbody.innerHTML = labLog.map(row => `
+        <tr class="hover:bg-surfaceLight/40">
+          <td class="px-4 py-2.5 text-white font-medium">${escapeHtml(row.name)}</td>
+          <td class="px-4 py-2.5 font-mono text-gray-400 whitespace-nowrap">${escapeHtml(row.date)}</td>
+          <td class="px-4 py-2.5 font-mono text-gray-300">${escapeHtml(row.params || '—')}</td>
+          <td class="px-4 py-2.5 font-mono text-center text-sky-300">${row.reps}</td>
+          <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded-full text-[10px] font-medium border ${badgeClass(row.status)}">${escapeHtml(row.status)}</span></td>
+          <td class="px-4 py-2.5 text-gray-400 max-w-xs truncate">${escapeHtml(row.notes || '')}</td>
+          <td class="px-4 py-2.5 text-right">
+            <button type="button" onclick="deleteLogRow(${row.id})" class="text-xs text-gray-500 hover:text-rose-400 transition-colors">Delete</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function deleteLogRow(id) {
+      labLog = labLog.filter(r => r.id !== id);
+      saveLabLog();
+      renderLabLog();
+      showToast('Log entry deleted', 'info');
+    }
+
+    document.getElementById('lab-log-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      labLog.unshift({
+        id: Date.now(),
+        name: document.getElementById('log-name').value.trim(),
+        date: document.getElementById('log-date').value,
+        params: document.getElementById('log-params').value.trim(),
+        reps: parseInt(document.getElementById('log-reps').value, 10) || 1,
+        status: document.getElementById('log-status').value,
+        notes: document.getElementById('log-notes').value.trim()
+      });
+      saveLabLog();
+      renderLabLog();
+      e.target.reset();
+      document.getElementById('log-date').valueAsDate = new Date();
+      document.getElementById('log-reps').value = 3;
+      showToast('Lab log entry added');
+    });
+
+    document.getElementById('btn-export-log-csv').addEventListener('click', () => {
+      if (!labLog.length) return showToast('No log entries to export', 'error');
+      const rows = ['Experiment,Date,Parameters,Replicates,Status,Notes'];
+      labLog.forEach(r => rows.push(`"${r.name}","${r.date}","${r.params}",${r.reps},"${r.status}","${r.notes}"`));
+      downloadFile('bioseq_buddy_lab_log.csv', rows.join('\n'));
+      showToast('Exported Lab Log CSV');
+    });
+
+    // ==================== TAB 3: ONE-WAY ANOVA & DOE CALCULATOR ====================
+    let anovaGroups = [
+      { name: 'Control (25°C)', values: '1.12, 1.08, 1.19, 1.15' },
+      { name: 'Treatment A (30°C)', values: '1.45, 1.52, 1.48, 1.60' },
+      { name: 'Treatment B (37°C)', values: '1.88, 1.95, 1.79, 1.91' }
+    ];
+
+    function renderAnovaInputs() {
+      const container = document.getElementById('anova-groups-container');
+      container.innerHTML = anovaGroups.map((g, i) => `
+        <div class="grid grid-cols-12 gap-2 items-center">
+          <input type="text" value="${escapeHtml(g.name)}" oninput="anovaGroups[${i}].name=this.value" class="col-span-4 bg-obsidian border border-borderSubtle rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500/60" />
+          <input type="text" value="${escapeHtml(g.values)}" oninput="anovaGroups[${i}].values=this.value" class="col-span-7 bg-obsidian border border-borderSubtle rounded-lg px-2.5 py-1.5 text-xs font-mono text-sky-300 focus:outline-none focus:border-emerald-500/60" />
+          <button type="button" onclick="removeAnovaGroup(${i})" class="col-span-1 text-center text-gray-500 hover:text-rose-400 text-sm" title="Remove group">×</button>
+        </div>
+      `).join('');
+    }
+
+    function removeAnovaGroup(i) {
+      if (anovaGroups.length <= 2) return showToast('Need at least 2 groups for ANOVA', 'error');
+      anovaGroups.splice(i, 1);
+      renderAnovaInputs();
+      runAnova();
+    }
+
+    document.getElementById('btn-add-group').addEventListener('click', () => {
+      anovaGroups.push({ name: `Group ${anovaGroups.length + 1}`, values: '1.30, 1.35, 1.28' });
+      renderAnovaInputs();
+    });
+    document.getElementById('btn-run-anova').addEventListener('click', runAnova);
+
+    // Log Gamma & Regularized Incomplete Beta for exact F-distribution p-value
+    function logGamma(z) {
+      const p = [676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059,
+        12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+      if (z < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * z)) - logGamma(1 - z);
+      z -= 1;
+      let x = 0.99999999999980993;
+      for (let i = 0; i < p.length; i++) x += p[i] / (z + i + 1);
+      const t = z + p.length - 0.5;
+      return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(x);
+    }
+
+    function betacf(a, b, x) {
+      const MAXIT = 100, EPS = 3e-7, FPMIN = 1e-30;
+      let qab = a + b, qap = a + 1, qam = a - 1, c = 1, d = 1 - qab * x / qap;
+      if (Math.abs(d) < FPMIN) d = FPMIN;
+      d = 1 / d;
+      let h = d;
+      for (let m = 1; m <= MAXIT; m++) {
+        let m2 = 2 * m;
+        let aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+        d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN;
+        c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+        d = 1 / d; h *= d * c;
+        aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+        d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN;
+        c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+        d = 1 / d;
+        const del = d * c;
+        h *= del;
+        if (Math.abs(del - 1) < EPS) break;
+      }
+      return h;
+    }
+
+    function betaInc(a, b, x) {
+      if (x <= 0) return 0;
+      if (x >= 1) return 1;
+      const bt = Math.exp(logGamma(a + b) - logGamma(a) - logGamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+      if (x < (a + 1) / (a + b + 2)) return bt * betacf(a, b, x) / a;
+      return 1 - bt * betacf(b, a, 1 - x) / b;
+    }
+
+    function fPValue(F, d1, d2) {
+      if (F <= 0 || d1 <= 0 || d2 <= 0) return 1;
+      const x = d2 / (d2 + d1 * F);
+      return betaInc(d2 / 2, d1 / 2, x);
+    }
+
+    function runAnova() {
+      const parsed = anovaGroups.map(g => {
+        const vals = g.values.split(/[,\s]+/).map(Number).filter(v => !isNaN(v));
+        const n = vals.length;
+        const mean = n ? vals.reduce((a, b) => a + b, 0) / n : 0;
+        const variance = n > 1 ? vals.reduce((a, b) => a + Math.pow(b - mean, 2), 0) / (n - 1) : 0;
+        const sd = Math.sqrt(variance);
+        const min = n ? Math.min(...vals) : 0;
+        const max = n ? Math.max(...vals) : 0;
+        return { name: g.name || 'Group', vals, n, mean, sd, min, max };
+      }).filter(g => g.n > 0);
+
+      const k = parsed.length;
+      const totalN = parsed.reduce((a, g) => a + g.n, 0);
+      if (k < 2 || totalN <= k) {
+        document.getElementById('anova-sig-badge').textContent = 'Need ≥2 groups with replicates';
+        return;
+      }
+
+      const grandMean = parsed.reduce((a, g) => a + g.vals.reduce((s, v) => s + v, 0), 0) / totalN;
+      let ssBetween = 0, ssWithin = 0;
+      for (const g of parsed) {
+        ssBetween += g.n * Math.pow(g.mean - grandMean, 2);
+        for (const v of g.vals) ssWithin += Math.pow(v - g.mean, 2);
+      }
+      const dfb = k - 1;
+      const dfw = totalN - k;
+      const msb = ssBetween / dfb;
+      const msw = ssWithin / dfw;
+      const F = msw === 0 ? Infinity : msb / msw;
+      const pVal = F === Infinity ? 0 : fPValue(F, dfb, dfw);
+
+      document.getElementById('anova-grand-mean').textContent = grandMean.toFixed(3);
+      document.getElementById('anova-dfb').textContent = dfb;
+      document.getElementById('anova-dfw').textContent = dfw;
+      document.getElementById('anova-f').textContent = F === Infinity ? '∞' : F.toFixed(3);
+      document.getElementById('anova-p').textContent = pVal < 0.0001 ? '< 0.0001' : pVal.toFixed(4);
+
+      const badge = document.getElementById('anova-sig-badge');
+      if (pVal < 0.05) {
+        badge.className = 'text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+        badge.textContent = 'Significant (p < 0.05)';
+      } else {
+        badge.className = 'text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-gray-800 text-gray-300 border border-gray-700';
+        badge.textContent = 'Not Significant (p ≥ 0.05)';
+      }
+
+      document.getElementById('anova-stats-body').innerHTML = parsed.map(g => `
+        <tr class="hover:bg-surfaceLight/40">
+          <td class="px-4 py-2 text-white font-sans font-medium">${escapeHtml(g.name)}</td>
+          <td class="px-4 py-2 text-right text-gray-300">${g.n}</td>
+          <td class="px-4 py-2 text-right text-emerald-400 font-semibold">${g.mean.toFixed(3)}</td>
+          <td class="px-4 py-2 text-right text-sky-300">${g.sd.toFixed(3)}</td>
+          <td class="px-4 py-2 text-right text-gray-400">${g.min.toFixed(2)} – ${g.max.toFixed(2)}</td>
+        </tr>
+      `).join('');
+
+      drawAnovaChart(parsed);
+    }
+
+    function drawAnovaChart(groups) {
+      const canvas = document.getElementById('anova-canvas');
+      if (!canvas) return;
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.max(100, rect.width) * dpr;
+      canvas.height = Math.max(100, rect.height) * dpr;
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const W = rect.width, H = rect.height;
+      ctx.fillStyle = '#0b0f17';
+      ctx.fillRect(0, 0, W, H);
+
+      const pad = { top: 20, right: 16, bottom: 36, left: 44 };
+      const plotW = W - pad.left - pad.right;
+      const plotH = H - pad.top - pad.bottom;
+
+      const allVals = groups.flatMap(g => g.vals);
+      const maxVal = Math.max(...allVals, ...groups.map(g => g.mean + g.sd)) * 1.15;
+      const minVal = Math.min(0, Math.min(...allVals));
+      const range = maxVal - minVal || 1;
+      const yOf = v => pad.top + plotH - ((v - minVal) / range) * plotH;
+
+      // Grid
+      ctx.font = '10px "JetBrains Mono", monospace';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      for (let i = 0; i <= 4; i++) {
+        const val = minVal + (range * i) / 4;
+        const y = yOf(val);
+        ctx.strokeStyle = '#1f2937';
+        ctx.beginPath();
+        ctx.moveTo(pad.left, y);
+        ctx.lineTo(W - pad.right, y);
+        ctx.stroke();
+        ctx.fillStyle = '#6b7280';
+        ctx.fillText(val.toFixed(1), pad.left - 6, y);
+      }
+
+      const barColors = ['#10b981', '#38bdf8', '#f59e0b', '#a855f7', '#fb7185'];
+      const slotW = plotW / groups.length;
+      const barW = Math.min(54, slotW * 0.55);
+
+      groups.forEach((g, i) => {
+        const cx = pad.left + slotW * i + slotW / 2;
+        const yTop = yOf(g.mean);
+        const yZero = yOf(0);
+        const color = barColors[i % barColors.length];
+
+        // Bar
+        ctx.fillStyle = color + '33';
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.5;
+        ctx.fillRect(cx - barW / 2, yTop, barW, Math.max(0, yZero - yTop));
+        ctx.strokeRect(cx - barW / 2, yTop, barW, Math.max(0, yZero - yTop));
+
+        // Error bar (±1 SD)
+        const yHigh = yOf(g.mean + g.sd);
+        const yLow = yOf(g.mean - g.sd);
+        ctx.strokeStyle = '#e5e7eb';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(cx, yHigh);
+        ctx.lineTo(cx, yLow);
+        ctx.moveTo(cx - 6, yHigh);
+        ctx.lineTo(cx + 6, yHigh);
+        ctx.moveTo(cx - 6, yLow);
+        ctx.lineTo(cx + 6, yLow);
+        ctx.stroke();
+
+        // Individual replicate dots
+        ctx.fillStyle = '#ffffff';
+        g.vals.forEach((v, j) => {
+          const jitter = ((j % 3) - 1) * 5;
+          ctx.beginPath();
+          ctx.arc(cx + jitter, yOf(v), 2.5, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // Label
+        ctx.fillStyle = '#d1d5db';
+        ctx.font = '10px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        const lbl = g.name.length > 14 ? g.name.slice(0, 12) + '…' : g.name;
+        ctx.fillText(lbl, cx, H - pad.bottom + 10);
+      });
+    }
+
+    // ==================== INITIALIZATION ====================
+    window.addEventListener('resize', () => {
+      if (!document.getElementById('tab-qc').classList.contains('hidden')) drawQualityChart();
+      if (!document.getElementById('tab-lab').classList.contains('hidden')) runAnova();
+    });
+
+    window.onload = function () {
+      document.getElementById('log-date').valueAsDate = new Date();
+      // Pre-load sample FASTQ so user immediately sees BioSeq Buddy in action
+      document.getElementById('raw-input').value = SAMPLE_FASTQ;
+      updateQCDashboard(SAMPLE_FASTQ);
+
+      // Pre-load sample sequence & motif in Tab 2
+      document.getElementById('tool-seq-input').value = SAMPLE_TOOL_SEQ;
+      document.getElementById('motif-query').value = 'GAATTC';
+      updateToolStats();
+
+      // Load Lab Log & ANOVA
+      loadLabLog();
+      renderAnovaInputs();
+      runAnova();
+    };
+  </script>
+</body>
+</html>
